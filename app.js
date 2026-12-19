@@ -39,6 +39,16 @@ function openModal(title, bodyHtml, wide) {
 }
 function closeModal() { $('#modal').classList.remove('on'); }
 
+/* recent lookups (kept in localStorage, shown as quick chips) */
+function getRecent(kind) { try { const a = JSON.parse(localStorage.getItem('psp_recent_' + kind) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function addRecent(kind, val) { try { const a = getRecent(kind).filter(x => x !== val); a.unshift(val); localStorage.setItem('psp_recent_' + kind, JSON.stringify(a.slice(0, 6))); renderRecent(); } catch (e) {} }
+function renderRecent() {
+  const rp = $('#plateRecent'); if (rp) rp.innerHTML = getRecent('plates').map(p => `<span class="chip" onclick="usePlate('${esc(p)}')">${esc(p)}</span>`).join('');
+  const rh = $('#phoneRecent'); if (rh) rh.innerHTML = getRecent('phones').map(p => `<span class="chip" onclick="usePhone('${esc(p)}')">${esc(p)}</span>`).join('');
+}
+function usePlate(p) { $('#plateInput').value = p; showTab('plate'); checkPlate(); }
+function usePhone(p) { $('#phoneInput').value = p; showTab('account'); loadAccount(); }
+
 /* ---------------------------------------------------------- token + API */
 let TOK = null, TOKEXP = 0;
 async function token() {
@@ -199,6 +209,7 @@ async function checkPlate() {
   try {
     const [mb, ms] = await Promise.all([council('MBPP', plate), council('MPSP', plate)]);
     PL = { plate, rows: [...mb, ...ms] };
+    addRecent('plates', plate);
     renderPlate();
   } catch (e) {
     $('#plateResults').innerHTML = '<div class="card"><span class="pill bad">error</span> ' + esc(e.message) + '</div>';
@@ -247,6 +258,7 @@ function renderPlate() {
       <button class="btn sm ghost" onclick="clearSel()">Clear</button>
       <button class="btn sm danger" id="batalSelBtn" onclick="batalSelected()" disabled>Batal selected…</button>
       <span class="selinfo" id="selInfo">0 selected · RM 0.00</span>
+      <button class="btn sm ghost" onclick="checkPlate()" title="reload from the API">↻</button>
     </div>
   </div>`;
   host.innerHTML = html;
@@ -309,7 +321,9 @@ async function doBatal() {
   const staff = ($('#batalStaff').value || '').trim() || 'PSPADM5';
   const btn = $('#batalGo'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Cancelling…';
   let ok = 0, fail = 0, errs = [];
-  for (const r of rows) {
+  for (let n = 0; n < rows.length; n++) {
+    const r = rows[n];
+    btn.innerHTML = `<span class="spinner"></span> ${n + 1}/${rows.length}…`;
     try { await cancelComp(r.cid, staff, reason); ok++; }
     catch (e) { fail++; errs.push(r.ref + ': ' + e.message); }
     await sleep(300);
@@ -323,13 +337,15 @@ async function doBatal() {
 /* ---- detail + photos ---- */
 async function viewDetail(i) {
   const r = PL.rows[i]; if (!r) return;
-  openModal('Compound detail', `<div class="loading"><span class="spinner"></span> Loading detail &amp; photos…<div class="small muted" style="margin-top:6px">this call takes ~15–20 s</div></div>`, true);
+  openModal('Compound detail', `<div class="loading"><span class="spinner"></span> Loading detail &amp; photos… <b id="detWait">0</b>s<div class="small muted" style="margin-top:6px">this call takes ~15–20 s</div></div>`, true);
+  let secs = 0;
+  const timer = setInterval(() => { secs++; const el = $('#detWait'); if (el) el.textContent = secs; }, 1000);
   try {
     const d = await compDetail(r.cid, r.kd);
     renderDetail(Array.isArray(d) ? d[0] : d, r);
   } catch (e) {
     openModal('Compound detail', `<span class="pill bad">error</span> ${esc(e.message)}`, true);
-  }
+  } finally { clearInterval(timer); }
 }
 function imgFromHtml(s) {
   if (!s) return null;
@@ -390,6 +406,7 @@ async function loadAccount() {
     if (!Array.isArray(p) || !p.length) { $('#accBody').innerHTML = '<div class="card">no account for <b>' + esc(local) + '</b></div>'; return; }
     ACC = { phone: local, msisdn: toMsisdn(local), ic: p[0].nombor_ic || '', prof: p[0], part: null, live: null };
     localStorage.setItem('psp_phone', local);
+    addRecent('phones', local);
     renderAcc();
   } catch (e) {
     $('#accBody').innerHTML = '<div class="card"><span class="pill bad">error</span> ' + esc(e.message) + '</div>';
@@ -489,7 +506,7 @@ async function accVehicles() {
       : '<div class="muted">none registered</div>';
     const html = tbl + `
       <h3 style="margin:12px 0 4px">Add vehicle</h3>
-      <div class="grid2"><input id="vehPlate" placeholder="Plate (e.g. PQS7662)"><input id="vehDesc" placeholder="Description (e.g. BMW WHITE)"></div>
+      <div class="grid2"><input id="vehPlate" placeholder="Plate (e.g. ABC1234)"><input id="vehDesc" placeholder="Description (e.g. BMW WHITE)"></div>
       <div class="row" style="margin-top:8px">
         <select id="vehMaj"><option value="1">MBPP (1)</option><option value="2">MPSP (2)</option></select>
         <button class="btn primary" onclick="vehAdd()">Add</button>
@@ -576,26 +593,35 @@ function accBalanceModal() {
   openModal('Force balance', `
     <div class="small muted">current ${rm(cur)} · cap RM 200.00 · room ${rm(Math.max(0, 200 - cur))}</div>
     <div class="row" style="margin-top:8px">
-      <select id="balMode"><option value="a">add</option><option value="s">subtract</option><option value="e">exact</option></select>
-      <input id="balAmt" placeholder="amount RM" inputmode="decimal">
+      <select id="balMode" onchange="balPreview()"><option value="a">add</option><option value="s">subtract</option><option value="e">exact</option></select>
+      <input id="balAmt" placeholder="amount RM" inputmode="decimal" oninput="balPreview()">
     </div>
-    <div class="chips">${[10, 20, 50, 100].map(v => `<span class="chip" onclick="document.getElementById('balAmt').value='${v}';document.getElementById('balMode').value='a'">+${v}</span>`).join('')}</div>
+    <div class="chips">${[10, 20, 50, 100].map(v => `<span class="chip" onclick="document.getElementById('balAmt').value='${v}';document.getElementById('balMode').value='a';balPreview()">+${v}</span>`).join('')}</div>
     <label class="lbl">write style</label>
     <div class="row">
       <label class="small"><input type="radio" name="balKind" value="plain" checked> plain overwrite</label>
       <label class="small"><input type="radio" name="balKind" value="trace"> with ledger line</label>
     </div>
-    <div class="mfoot"><button class="btn ghost" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="balApply()">Apply</button></div>
+    <div id="balLead" class="small" style="margin-top:6px"></div>
+    <div class="mfoot"><button class="btn ghost" onclick="closeModal()">Cancel</button><button class="btn primary" id="balGo" onclick="balApply()">Apply</button></div>
     <div id="balOut" style="margin-top:8px"></div>`);
+}
+function balPreview() {
+  const cur = parseFloat(ACC.prof.baki_ewallet) || 0;
+  const amt = parseFloat($('#balAmt').value), mode = $('#balMode').value;
+  const el = $('#balLead'); if (!el) return;
+  if (isNaN(amt)) { el.textContent = ''; return; }
+  let nw = mode === 'a' ? cur + amt : mode === 's' ? cur - amt : amt;
+  el.innerHTML = `wallet: ${rm(cur)} → <b>${rm(nw)}</b>` + (nw > 200 ? ' <span class="pill bad">over RM 200 cap</span>' : '');
 }
 async function balApply() {
   const mode = $('#balMode').value, amt = parseFloat($('#balAmt').value);
-  if (isNaN(amt) || amt < 0) { $('#balOut').innerHTML = '<span class="pill bad">bad amount</span>'; return; }
+  const out = $('#balOut'), btn = $('#balGo'), lead = $('#balLead');
+  if (isNaN(amt) || amt < 0) { out.innerHTML = '<span class="pill bad">bad amount</span>'; return; }
   const cur = parseFloat(ACC.prof.baki_ewallet) || 0;
   let nw = mode === 'a' ? cur + amt : mode === 's' ? cur - amt : amt;
-  if (mode === 'a' && amt > 0 && amt < 5 && cur + amt <= 200) { /* allow anyway */ }
   if (nw < 0) nw = 0;
-  if (nw > 200) { $('#balOut').innerHTML = '<span class="pill bad">exceeds wallet cap RM 200</span>'; return; }
+  if (nw > 200) { out.innerHTML = '<span class="pill bad">exceeds wallet cap RM 200</span>'; return; }
   const kind = (document.querySelector('input[name=balKind]:checked') || {}).value || 'plain';
   const p = ACC.prof, ledger = ACC.msisdn;
   const base = {
@@ -606,12 +632,18 @@ async function balApply() {
   let params;
   if (kind === 'trace') { const delta = Math.abs(nw - cur); params = { ...base, ewalletBalance: delta, balcTransfer: nw - delta }; }
   else params = { ...base, ewalletBalance: nw, balcTransfer: 0 };
+  if (lead) lead.innerHTML = `wallet: ${rm(cur)} → <b>${rm(nw)}</b>`;
+  out.innerHTML = '<div class="small" style="color:var(--amber)"><span class="spinner"></span> Writing the new balance… please wait, this can take a few seconds</div>';
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Applying…'; }
   try {
-    const r = await adminGet('/admin/readUpdateProfileTransfer.php', params);
-    toast('balance written: ' + JSON.stringify(r).slice(0, 80), 'ok');
-    closeModal();
-    await loadAccount();
-  } catch (e) { $('#balOut').innerHTML = '<span class="pill bad">error</span> ' + esc(e.message); }
+    await adminGet('/admin/readUpdateProfileTransfer.php', params);
+    out.innerHTML = '<span class="pill ok">done</span> <span class="small muted">balance written → ' + rm(nw) + ', refreshing…</span>';
+    toast('balance written → ' + rm(nw), 'ok');
+    setTimeout(async () => { closeModal(); await loadAccount(); }, 900);
+  } catch (e) {
+    out.innerHTML = '<span class="pill bad">error</span> ' + esc(e.message);
+    if (btn) { btn.disabled = false; btn.textContent = 'Apply'; }
+  }
 }
 
 /* ---- transfer / drain ---- */
@@ -829,7 +861,9 @@ function toggleTheme() {
   if (localStorage.getItem('psp_theme') === 'light') { document.documentElement.dataset.theme = 'light'; $('#themeBtn').textContent = '☀️'; }
   const pl = localStorage.getItem('psp_plate'); if (pl) $('#plateInput').value = pl;
   const ph = localStorage.getItem('psp_phone'); if (ph) $('#phoneInput').value = ph;
+  const st = localStorage.getItem('psp_staff'); if (st && $('#staffId')) $('#staffId').value = st;
   showTab(localStorage.getItem('psp_tab') || 'plate');
+  renderRecent();
   const t = $('#sqlText'); if (t) t.addEventListener('input', sqlLenUpdate);
   sqlLenUpdate();
 })();

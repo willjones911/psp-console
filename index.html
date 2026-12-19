@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PSP Console</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
@@ -28,14 +28,16 @@
     <div class="card">
       <h2>Compounds by number plate</h2>
       <div class="row">
-        <input id="plateInput" placeholder="Number plate (e.g. PQS7662)" maxlength="10" autocomplete="off" autocapitalize="characters"
+        <input id="plateInput" placeholder="Number plate (e.g. ABC1234)" maxlength="10" autocomplete="off" autocapitalize="characters"
                onkeydown="if(event.key==='Enter')checkPlate()">
         <button class="btn primary" id="plateCheck" onclick="checkPlate()">Check</button>
       </div>
+      <div id="plateRecent" class="chips"></div>
       <details class="adv">
         <summary>Options</summary>
         <label class="lbl">Staff id recorded on cancel (enfocer)</label>
-        <input id="staffId" value="PSPADM5" title="14299 = the clerk who normally cancels">
+        <input id="staffId" value="PSPADM5" title="14299 = the clerk who normally cancels"
+               oninput="localStorage.setItem('psp_staff', this.value)">
         <span class="small muted">default PSPADM5 · 14299 = normal clerk</span>
       </details>
     </div>
@@ -47,10 +49,11 @@
     <div class="card">
       <h2>Account by phone number</h2>
       <div class="row">
-        <input id="phoneInput" placeholder="Phone number (e.g. 01112548272)" inputmode="tel" autocomplete="off"
+        <input id="phoneInput" placeholder="Phone number (e.g. 0123456789)" inputmode="tel" autocomplete="off"
                onkeydown="if(event.key==='Enter')loadAccount()">
         <button class="btn primary" id="accLoad" onclick="loadAccount()">Load</button>
       </div>
+      <div id="phoneRecent" class="chips"></div>
     </div>
     <div id="accBody"></div>
   </section>
@@ -106,6 +109,6 @@
 <div id="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalBox"></div></div>
 <div id="toast"></div>
 
-<script src="app.js"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
