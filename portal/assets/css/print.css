@@ -1,0 +1,145 @@
+body {
+  font-family: 'Arial', sans-serif;
+  font-size: 14px;
+}
+
+table, th, td {
+  color: black;
+}
+
+.prn-tbl-border {
+  border: 1px solid lightgray;
+  vertical-align: top;
+  padding-left: 3px;
+}
+
+.prn-tbl-col-hdr {
+  border: 1px solid lightgray;
+  background-color: #e8e8e8;
+  vertical-align: middle;
+  text-align: center;
+  line-height: 1em;
+  padding: 3px;
+  color: #00598c;
+}
+
+.prn-div {
+  border: 1px solid lightgray;
+  background-color: white;
+  margin-top: 2px;
+  padding: 5px;
+  color: #00598c;
+}
+
+.prn-tbl {
+  width: 100%;
+  border: 1px solid lightgray;
+  border-collapse: collapse;
+  margin-top: 1em;
+  font-size: 0.9em;
+}
+
+.prn-tbl-newpage {
+  width: 100%;
+  border: 1px solid lightgray;
+  border-collapse: collapse;
+  margin-top: 1em;
+  font-size: 0.9em;
+}
+
+.prn-tbl-sub {
+  width: 100%;
+  border: 1px solid lightgray;
+  border-collapse: collapse;
+  margin-top: 2px;
+  font-size: 0.9em;
+}
+
+.prn-tbl-header {
+  border: 1px solid #00598c;
+  background-color: #00598c;
+  color: white;
+}
+
+.prn-data {
+  font-weight: 600;
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 2px;
+  padding-left: 10px;
+  padding-right: 10px;
+  text-align: left;
+}
+
+.prn-data-text {
+  font-weight: normal;
+  margin: 0;
+  padding-top: 2px;
+  padding-bottom: 4px;
+  padding-left: 10px;
+  padding-right: 10px;
+  text-align: left;
+  white-space: pre-line;
+}
+
+.prn-label-bm {
+  font-size: 0.9em;
+  font-weight: normal;
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 0px;
+  padding-left: 0px;
+  padding-right: 0px;
+  text-align: left;
+  color: #00598c;
+}
+
+.prn-label-en {
+  font-size: 0.9em;
+  font-style: italic;
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 0px;
+  padding-left: 0px;
+  padding-right: 0px;
+  text-align: left;
+  color: #00598c;
+}
+
+.prn-label-sep {
+  font-size: 0.9em;
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 0px;
+  padding-left: 0px;
+  padding-right: 0px;
+  text-align: left;
+  color: gray;
+}
+
+.prn-label-sep:after {
+  content: ' / '; }
+
+.prn-form-title {
+  color: #00598c;
+  text-align: center;
+}
+
+.prn-form-info {
+  color: #00598c;
+}
+
+@media print {
+  .prn-div {
+    page-break-inside: avoid;
+  }
+  .prn-tbl {
+    page-break-inside: avoid;
+  }
+  .prn-tbl-sub {
+    page-break-inside: avoid;
+  }
+  .prn-tbl-newpage {
+    page-break-before: always;
+  }
+}
